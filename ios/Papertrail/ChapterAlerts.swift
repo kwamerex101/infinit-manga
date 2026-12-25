@@ -1,6 +1,4 @@
-import BackgroundTasks
 import Observation
-import OSLog
 import UIKit
 import UserNotifications
 
@@ -38,13 +36,9 @@ struct ChapterAlertCheckpoint: Codable {
 @Observable
 final class ChapterAlerts {
     static let shared = ChapterAlerts()
-    private static let appIdentifier = Bundle.main.bundleIdentifier ?? "dev.infinitmanga.reader"
-    static let refreshID = "\(appIdentifier).bookmarked-chapters"
     nonisolated static let chapterURLKey = "bookmarkedChapterURL"
     private static let preferenceKey = "bookmarked-chapter-alerts"
     private let center = UNUserNotificationCenter.current()
-    private let logger = Logger(subsystem: ChapterAlerts.appIdentifier, category: "ChapterAlerts")
-    private var inFlight: Set<String> = []
     private var retryAfter: [String: Date] = [:]
     private var revision = 0
 
@@ -66,7 +60,6 @@ final class ChapterAlerts {
             revision += 1
             retryAfter.removeAll()
             library.resetChapterAlerts()
-            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshID)
         }
         self.enabled = enabled
         UserDefaults.standard.set(enabled, forKey: Self.preferenceKey)
@@ -83,70 +76,21 @@ final class ChapterAlerts {
         return pendingChapter
     }
 
-    func refresh(_ library: ReadingStore) async {
-        guard enabled else { return }
+    func canNotify() async -> Bool {
+        guard enabled else { return false }
         let status = await center.notificationSettings().authorizationStatus
-        guard enabled, !Task.isCancelled else { return }
+        guard enabled, !Task.isCancelled else { return false }
         permissionDenied = status == .denied
-        let eligible = library.bookmarks.filter { library.enabledSources.contains($0.provider) }
-        guard status == .authorized || status == .provisional, !eligible.isEmpty else {
-            BGTaskScheduler.shared.cancel(taskRequestWithIdentifier: Self.refreshID)
-            return
-        }
-        await scheduleRefreshIfNeeded()
-        guard enabled, !Task.isCancelled else { return }
-
-        let now = Date()
-        let due = eligible.filter { manga in
-            let checkedAt = library.chapterAlertCheckpoint(manga)?.checkedAt ?? .distantPast
-            return now.timeIntervalSince(checkedAt) >= 10 * 60 && (retryAfter[manga.id] ?? .distantPast) <= now
-        }.sorted {
-            (library.chapterAlertCheckpoint($0)?.checkedAt ?? .distantPast) <
-            (library.chapterAlertCheckpoint($1)?.checkedAt ?? .distantPast)
-        }
-        let batch = Array(due.lazy.filter { !self.inFlight.contains($0.id) }.prefix(12))
-        inFlight.formUnion(batch.map(\.id))
-        defer { inFlight.subtract(batch.map(\.id)) }
-        let checkRevision = revision
-
-        for start in stride(from: 0, to: batch.count, by: 3) {
-            guard enabled, revision == checkRevision, !Task.isCancelled else { return }
-            await withTaskGroup(of: (Manga, ChapterList?).self) { group in
-                for manga in batch[start..<min(start + 3, batch.count)] {
-                    group.addTask { (manga, try? await manga.provider.chaptersForAlerts(manga)) }
-                }
-                for await (manga, chapters) in group {
-                    guard enabled, revision == checkRevision, !Task.isCancelled,
-                          library.bookmarked(manga), library.enabledSources.contains(manga.provider) else { continue }
-                    if let chapters {
-                        await record(chapters, for: manga, in: library, revision: checkRevision)
-                    } else {
-                        retryAfter[manga.id] = .now.addingTimeInterval(10 * 60)
-                    }
-                }
-            }
-            if start + 3 < batch.count { try? await Task.sleep(for: .seconds(1)) }
-        }
+        return status == .authorized || status == .provisional
     }
 
-    private func scheduleRefreshIfNeeded() async {
-        let pending = await BGTaskScheduler.shared.pendingTaskRequests()
-        guard enabled, !Task.isCancelled, !pending.contains(where: { $0.identifier == Self.refreshID }) else { return }
-        let request = BGAppRefreshTaskRequest(identifier: Self.refreshID)
-        request.earliestBeginDate = .now.addingTimeInterval(30 * 60)
-        do {
-            try BGTaskScheduler.shared.submit(request)
-        } catch {
-            logger.debug("Chapter refresh could not be scheduled: \(error.localizedDescription)")
-        }
+    func needsCheckpoint(for manga: Manga, in library: ReadingStore, at date: Date) -> Bool {
+        library.chapterAlertCheckpoint(manga) == nil && (retryAfter[manga.id] ?? .distantPast) <= date
     }
 
-    private func record(_ list: ChapterList, for manga: Manga, in library: ReadingStore, revision: Int) async {
-        let matching = ChapterList(items: list.items.filter { $0.slug == manga.slug }, nextOffset: list.nextOffset)
-        guard list.items.isEmpty || !matching.items.isEmpty else {
-            retryAfter[manga.id] = .now.addingTimeInterval(10 * 60)
-            return
-        }
+    func record(_ matching: ChapterList, for manga: Manga, in library: ReadingStore) async {
+        guard enabled, !Task.isCancelled, (retryAfter[manga.id] ?? .distantPast) <= .now else { return }
+        let revision = self.revision
         let (checkpoint, releases) = ChapterAlertCheckpoint.checked(
             matching, previous: library.chapterAlertCheckpoint(manga), at: .now
         )

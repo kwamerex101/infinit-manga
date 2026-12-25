@@ -8,12 +8,17 @@ final class SourceMemoryCache<Key: Hashable & Sendable, Value: Sendable> {
         var accessed: ContinuousClock.Instant
     }
 
+    private struct Request {
+        let token: UUID
+        let task: Task<Void, Never>
+        var waiters: [UUID: CheckedContinuation<Value, Error>]
+    }
+
     private let limit: Int
     private let lifetime: Duration
     private let clock = ContinuousClock()
     private var entries: [Key: Entry] = [:]
-    private var requests: [Key: Task<Value, Error>] = [:]
-    private var generation = 0
+    private var requests: [Key: Request] = [:]
 
     init(limit: Int, lifetime: Duration) {
         self.limit = limit
@@ -29,37 +34,63 @@ final class SourceMemoryCache<Key: Hashable & Sendable, Value: Sendable> {
             return entry.value
         }
 
-        let request: Task<Value, Error>
-        if let pending = requests[key] {
-            request = pending
-        } else {
-            let requestGeneration = generation
-            request = Task {
-                defer {
-                    if generation == requestGeneration { requests[key] = nil }
+        let waiter = UUID()
+        let value: Value = try await withTaskCancellationHandler {
+            try await withCheckedThrowingContinuation { continuation in
+                guard !Task.isCancelled else {
+                    continuation.resume(throwing: CancellationError())
+                    return
                 }
-                let value = try await load()
-                guard generation == requestGeneration else { return value }
-                let received = clock.now
-                entries = entries.filter { $0.value.expires > received }
-                entries[key] = Entry(value: value, expires: received + lifetime, accessed: received)
-                if entries.count > limit, let oldest = entries.min(by: { $0.value.accessed < $1.value.accessed }) {
-                    entries.removeValue(forKey: oldest.key)
+                if requests[key] != nil {
+                    requests[key]?.waiters[waiter] = continuation
+                    return
                 }
-                return value
+                let token = UUID()
+                let task = Task {
+                    do {
+                        let value = try await load()
+                        complete(key, token: token, result: .success(value))
+                    } catch {
+                        complete(key, token: token, result: .failure(error))
+                    }
+                }
+                requests[key] = Request(token: token, task: task, waiters: [waiter: continuation])
             }
-            requests[key] = request
+        } onCancel: {
+            Task { @MainActor in self.cancel(waiter, for: key) }
         }
-
-        let value = try await request.value
         try Task.checkCancellation()
         return value
     }
 
-    func removeAll() {
-        generation += 1
+    private func complete(_ key: Key, token: UUID, result: Result<Value, Error>) {
+        guard requests[key]?.token == token, let request = requests.removeValue(forKey: key) else { return }
+        if case .success(let value) = result {
+            let received = clock.now
+            entries = entries.filter { $0.value.expires > received }
+            entries[key] = Entry(value: value, expires: received + lifetime, accessed: received)
+            if entries.count > limit, let oldest = entries.min(by: { $0.value.accessed < $1.value.accessed }) {
+                entries.removeValue(forKey: oldest.key)
+            }
+        }
+        for waiter in request.waiters.values { waiter.resume(with: result) }
+    }
+
+    private func cancel(_ waiter: UUID, for key: Key) {
+        guard let continuation = requests[key]?.waiters.removeValue(forKey: waiter) else { return }
+        if requests[key]?.waiters.isEmpty == true { requests.removeValue(forKey: key)?.task.cancel() }
+        continuation.resume(throwing: CancellationError())
+    }
+
+    func removeAll(cancelRequests: Bool) {
         entries.removeAll()
+        guard cancelRequests else { return }
+        let active = requests
         requests.removeAll()
+        for request in active.values {
+            request.task.cancel()
+            for waiter in request.waiters.values { waiter.resume(throwing: CancellationError()) }
+        }
     }
 }
 
@@ -78,15 +109,17 @@ enum SourceMemory {
 
     static let catalogs = SourceMemoryCache<Item, Catalog>(limit: 24, lifetime: .seconds(45))
     static let searches = SourceMemoryCache<Item, [Manga]>(limit: 24, lifetime: .seconds(60))
-    static let series = SourceMemoryCache<Item, Series>(limit: 24, lifetime: .seconds(150))
+    static let series = SourceMemoryCache<Item, Series>(limit: 48, lifetime: .seconds(150))
+    static let seriesIDs = SourceMemoryCache<Item, String>(limit: 128, lifetime: .seconds(1800))
     static let chapterLists = SourceMemoryCache<ChapterPage, ChapterList>(limit: 64, lifetime: .seconds(150))
     static let chapters = SourceMemoryCache<Item, ChapterContent>(limit: 18, lifetime: .seconds(45))
 
-    static func removeAll() {
-        catalogs.removeAll()
-        searches.removeAll()
-        series.removeAll()
-        chapterLists.removeAll()
-        chapters.removeAll()
+    static func removeAll(cancelRequests: Bool = true) {
+        catalogs.removeAll(cancelRequests: cancelRequests)
+        searches.removeAll(cancelRequests: cancelRequests)
+        series.removeAll(cancelRequests: cancelRequests)
+        seriesIDs.removeAll(cancelRequests: cancelRequests)
+        chapterLists.removeAll(cancelRequests: cancelRequests)
+        chapters.removeAll(cancelRequests: cancelRequests)
     }
 }

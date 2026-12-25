@@ -4,7 +4,10 @@ import UIKit
 @main
 struct PapertrailApp: App {
     @UIApplicationDelegateAdaptor(ChapterNotificationDelegate.self) private var notificationDelegate
+    @Environment(\.scenePhase) private var scenePhase
     @State private var library = ReadingStore()
+    @State private var savedUpdates = SavedChapterUpdates()
+    @State private var libraryRefreshSignal: AsyncStream<Void>.Continuation?
     @State private var comicLibrary = ComicLibrary()
     @State private var comicDownloads = ComicDownloadStore()
     @State private var novelLibrary = NovelLibrary()
@@ -16,6 +19,17 @@ struct PapertrailApp: App {
     @State private var chapterAlerts = ChapterAlerts.shared
     @AppStorage("app-appearance") private var appearance = AppAppearance.dark
     @AppStorage("walkthrough-step") private var walkthroughStep: Int?
+
+    private struct LibraryRefresh: Equatable {
+        let bookmarks: [String]
+        let sources: [ReadingSource]
+        let alertsEnabled: Bool
+    }
+
+    private var libraryRefresh: LibraryRefresh {
+        LibraryRefresh(bookmarks: library.bookmarks.map(\.id), sources: library.enabledSources,
+                       alertsEnabled: chapterAlerts.enabled)
+    }
 
     init() {
         _ = CacheStorage.locations
@@ -60,6 +74,7 @@ struct PapertrailApp: App {
                 .modifier(LaunchIntro())
                 .background(Color.papertrailBackground.ignoresSafeArea())
                 .environment(library)
+                .environment(savedUpdates)
                 .environment(chapterAlerts)
                 .tint(.papertrailAccent)
                 .preferredColorScheme((mediaMode == .novel ? novelAppearance : appearance).colorScheme)
@@ -70,12 +85,49 @@ struct PapertrailApp: App {
                 .onChange(of: chapterAlerts.pendingChapter, initial: true) {
                     if chapterAlerts.pendingChapter != nil { mediaMode = .manga }
                 }
+                .task(id: scenePhase) {
+                    await monitorLibrary()
+                }
+                .onChange(of: libraryRefresh) {
+                    libraryRefreshSignal?.yield()
+                }
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
-                    SourceMemory.removeAll()
+                    SourceMemory.removeAll(cancelRequests: false)
+                    Artwork.discardDecodedImages()
                 }
         }
-        .backgroundTask(.appRefresh(ChapterAlerts.refreshID)) {
-            await chapterAlerts.refresh(library)
+        .backgroundTask(.appRefresh(SavedChapterUpdates.refreshID)) {
+            await savedUpdates.scheduleBackgroundRefresh(library)
+            await savedUpdates.refresh(library, alerts: chapterAlerts, background: true)
+        }
+    }
+
+    @MainActor
+    private func monitorLibrary() async {
+        guard scenePhase == .active else {
+            await savedUpdates.scheduleBackgroundRefresh(library)
+            return
+        }
+        let (requests, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingNewest(1))
+        libraryRefreshSignal = signal
+        signal.yield()
+        defer { signal.finish() }
+        await withTaskGroup(of: Void.self) { group in
+            group.addTask {
+                while !Task.isCancelled {
+                    do {
+                        try await Task.sleep(for: .seconds(5 * 60))
+                    } catch {
+                        return
+                    }
+                    signal.yield()
+                }
+            }
+            for await _ in requests {
+                await savedUpdates.scheduleBackgroundRefresh(library)
+                await savedUpdates.refresh(library, alerts: chapterAlerts)
+            }
+            group.cancelAll()
         }
     }
 
@@ -84,6 +136,7 @@ struct PapertrailApp: App {
 struct ShelfView: View {
     @Environment(ReadingStore.self) private var library
     @Environment(ChapterAlerts.self) private var chapterAlerts
+    @Environment(SavedChapterUpdates.self) private var savedUpdates
     @Environment(\.scenePhase) private var scenePhase
     @Binding var appearance: AppAppearance
     @Binding var mode: MediaMode
@@ -102,7 +155,6 @@ struct ShelfView: View {
     @State private var comixPage: ComixPage?
     @State private var pendingComixChapter: Chapter?
     @State private var librarySection = LibrarySection.saved
-    @State private var savedUpdates = SavedChapterUpdates()
     @State private var loadingUpdates = false
     @State private var reload = 0
     @State private var forceFeedRefresh = false
@@ -138,13 +190,6 @@ struct ShelfView: View {
     private struct FeedRequest: Equatable {
         let sources: [ReadingSource]
         let revision: Int
-    }
-
-    private struct AlertCheck: Equatable {
-        let active: Bool
-        let enabled: Bool
-        let bookmarks: [String]
-        let sources: [ReadingSource]
     }
 
     private struct SearchRequest: Equatable {
@@ -198,10 +243,6 @@ struct ShelfView: View {
                 forceFeedRefresh = false
                 await loadCatalog(request, refresh: refresh)
             }
-            .task(id: AlertCheck(active: scenePhase == .active, enabled: chapterAlerts.enabled,
-                                 bookmarks: library.bookmarks.map(\.id), sources: library.enabledSources)) {
-                if scenePhase == .active { await chapterAlerts.refresh(library) }
-            }
             .navigationDestination(for: Manga.self) { manga in
                 SeriesView(manga: manga) { path.append($0) }
             }
@@ -220,7 +261,6 @@ struct ShelfView: View {
             }
             .shelfAnimation(library.saveError)
         }
-        .environment(savedUpdates)
     }
 
     private var appShell: some View {
@@ -465,9 +505,6 @@ struct ShelfView: View {
                                        action: .init("Browse manga") { tab = .home })
                     } else {
                         savedMangaGrid
-                            .task(id: library.bookmarks.map(\.id)) {
-                                await savedUpdates.refresh(library.bookmarks)
-                            }
                     }
                 case .readLater:
                     if library.readLater.isEmpty {
@@ -498,20 +535,13 @@ struct ShelfView: View {
         }
         .background(Color.papertrailBackground)
         .shelfEntrance()
-        .refreshable { await savedUpdates.refresh(library.bookmarks, force: true) }
+        .refreshable { await savedUpdates.refresh(library, alerts: chapterAlerts, force: true) }
     }
 
     private var savedMangaGrid: some View {
         let rows = library.bookmarks.enumerated().map { index, manga in
             let snapshot = savedUpdates.entries[manga.id]
-            let status: SavedChapterUpdates.TitleState
-            if let snapshot {
-                status = snapshot.chapterKeys.allSatisfy { key in
-                    library.isChapterRead(key) || snapshot.alternateKeys?[key]?.contains(where: library.isChapterRead) == true
-                } ? .caughtUp : .unread
-            } else {
-                status = .unknown
-            }
+            let status = snapshot?.status(isRead: library.isChapterRead) ?? .unknown
             return (manga: manga, index: index, status: status, latest: snapshot?.latestRelease ?? .distantPast)
         }.sorted {
             if $0.status != $1.status { return $0.status.sortOrder < $1.status.sortOrder }
@@ -533,26 +563,38 @@ struct ShelfView: View {
         loadingMoreUpdates = false
         feedFailures = [:]
         pageFailures = [:]
-        let results = await fetchCatalogs(request.sources.map { ($0, nil) }, refresh: refresh)
-        guard !Task.isCancelled, request == feedRequest else { return }
-        var didRefresh = false
-        for (source, result) in results {
-            switch result {
-            case .success(let catalog):
-                catalogs[source] = catalog
-                didRefresh = true
-            case .failure(let failure):
-                feedFailures[source] = failure
+        if loadedFeed?.sources != request.sources {
+            for source in request.sources where catalogs[source] == nil {
+                catalogs[source] = CatalogSnapshots.load(for: source)
             }
-        }
-        if didRefresh || loadedFeed?.sources != request.sources {
-            latestUpdates = Catalog.merged(request.sources.compactMap { catalogs[$0] }).latest
-            nextUpdatePages = Dictionary(uniqueKeysWithValues: request.sources.compactMap { source in
-                catalogs[source]?.nextPage.map { (source, $0) }
-            })
+            rebuildFeed(for: request.sources)
         }
         loadedFeed = request
+        await withTaskGroup(of: (ReadingSource, Result<Catalog, SourceLoadFailure>).self) { group in
+            for source in request.sources {
+                group.addTask { await Self.catalogResult(source, page: nil, refresh: refresh) }
+            }
+            for await (source, result) in group {
+                guard !Task.isCancelled, request == feedRequest else { break }
+                switch result {
+                case .success(let catalog):
+                    catalogs[source] = catalog
+                    CatalogSnapshots.store(catalog, for: source)
+                    rebuildFeed(for: request.sources)
+                case .failure(let failure):
+                    feedFailures[source] = failure
+                }
+            }
+        }
+        guard !Task.isCancelled, request == feedRequest else { return }
         loadingUpdates = false
+    }
+
+    private func rebuildFeed(for sources: [ReadingSource]) {
+        latestUpdates = Catalog.merged(sources.compactMap { catalogs[$0] }).latest
+        nextUpdatePages = Dictionary(uniqueKeysWithValues: sources.compactMap { source in
+            catalogs[source]?.nextPage.map { (source, $0) }
+        })
     }
 
     private func loadMoreUpdates(retry: Bool = false) async {
@@ -595,21 +637,24 @@ struct ShelfView: View {
         }
     }
 
-    private func fetchCatalogs(_ pages: [(ReadingSource, Int?)], refresh: Bool = false) async
+    private func fetchCatalogs(_ pages: [(ReadingSource, Int?)]) async
         -> [ReadingSource: Result<Catalog, SourceLoadFailure>] {
         await withTaskGroup(of: (ReadingSource, Result<Catalog, SourceLoadFailure>).self) { group in
             for (source, page) in pages {
-                group.addTask {
-                    do {
-                        return (source, .success(try await source.catalog(page: page, refresh: refresh)))
-                    } catch {
-                        return (source, .failure(SourceLoadFailure(error)))
-                    }
-                }
+                group.addTask { await Self.catalogResult(source, page: page, refresh: false) }
             }
             var results: [ReadingSource: Result<Catalog, SourceLoadFailure>] = [:]
             for await (source, result) in group { results[source] = result }
             return results
+        }
+    }
+
+    private nonisolated static func catalogResult(_ source: ReadingSource, page: Int?, refresh: Bool) async
+        -> (ReadingSource, Result<Catalog, SourceLoadFailure>) {
+        do {
+            return (source, .success(try await source.catalog(page: page, refresh: refresh)))
+        } catch {
+            return (source, .failure(SourceLoadFailure(error)))
         }
     }
 

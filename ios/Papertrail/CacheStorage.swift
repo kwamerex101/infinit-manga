@@ -3,6 +3,8 @@ import Foundation
 enum CacheStorage {
     struct Locations {
         let covers: URL
+        let readerPages: URL
+        let catalogs: URL
         let savedChapters: URL
     }
 
@@ -18,11 +20,18 @@ enum CacheStorage {
             values.isExcludedFromBackup = true
             try directory.setResourceValues(values)
         } catch {
-            return Locations(covers: legacyCovers, savedChapters: legacySavedChapters)
+            return Locations(
+                covers: legacyCovers,
+                readerPages: .cachesDirectory.appending(path: "ReaderPages", directoryHint: .isDirectory),
+                catalogs: .cachesDirectory.appending(path: "PapertrailCatalogs", directoryHint: .isDirectory),
+                savedChapters: legacySavedChapters
+            )
         }
 
         return Locations(
             covers: migrate(legacyCovers, to: directory.appending(path: "CoverArt", directoryHint: .isDirectory)),
+            readerPages: directory.appending(path: "ReaderPages", directoryHint: .isDirectory),
+            catalogs: directory.appending(path: "Catalogs", directoryHint: .isDirectory),
             savedChapters: migrate(legacySavedChapters, to: directory.appending(path: "saved-chapters.json"))
         )
     }()
@@ -49,5 +58,40 @@ enum CacheStorage {
             // Continue using the existing cache and retry migration on a later launch.
             return files.fileExists(atPath: current.path) ? current : old
         }
+    }
+}
+
+@MainActor
+enum CatalogSnapshots {
+    private struct Snapshot: Codable {
+        let catalog: Catalog
+        let savedAt: Date
+    }
+
+    private static let directory = CacheStorage.locations.catalogs
+
+    static func load(for source: ReadingSource) -> Catalog? {
+        guard let data = try? Data(contentsOf: file(for: source)),
+              let snapshot = try? JSONDecoder().decode(Snapshot.self, from: data),
+              Date.now.timeIntervalSince(snapshot.savedAt) < 7 * 24 * 60 * 60 else { return nil }
+        return snapshot.catalog
+    }
+
+    static func store(_ catalog: Catalog, for source: ReadingSource) {
+        do {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let data = try JSONEncoder().encode(Snapshot(catalog: catalog, savedAt: .now))
+            try data.write(to: file(for: source), options: .atomic)
+        } catch {
+            // The live catalog can still be displayed for this session.
+        }
+    }
+
+    static func clear() {
+        try? FileManager.default.removeItem(at: directory)
+    }
+
+    private static func file(for source: ReadingSource) -> URL {
+        directory.appending(path: source.rawValue + ".json")
     }
 }

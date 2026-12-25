@@ -77,7 +77,7 @@ struct Chapter: Codable, Identifiable, Hashable, Sendable {
     }
 }
 
-struct Catalog: Sendable {
+struct Catalog: Codable, Sendable {
     let featured: [Manga]
     let latest: [Manga]
     var nextPage: Int? = nil
@@ -291,7 +291,7 @@ struct RoliaScan {
         async let markup = html(chapter.source)
         let result: Result = try await json(URLRequest(url: endpoint("auth/chapter-content", ["chapter_id": chapter.id])))
         guard result.success else { throw Failure.unavailable }
-        let pages = (result.images ?? []).compactMap(Self.secureURL)
+        let pages = (result.images ?? []).compactMap(Self.pageURL)
         guard !pages.isEmpty else { throw Failure.noPages }
 
         let document = try await markup
@@ -359,6 +359,17 @@ struct RoliaScan {
 
     private static func validSlug(_ slug: String) -> Bool {
         slug.range(of: "^[a-z0-9][a-z0-9-]{0,180}$", options: .regularExpression) != nil
+    }
+
+    private static func pageURL(_ string: String) -> URL? {
+        // RoliaScan's older releases still label this image CDN as HTTP.
+        guard var components = URLComponents(string: string),
+              components.scheme?.lowercased() == "http",
+              components.host?.lowercased() == "mangataro.yachts",
+              components.port == nil || components.port == 80 else { return secureURL(string) }
+        components.scheme = "https"
+        components.port = nil
+        return components.string.flatMap(secureURL)
     }
 
     private static func secureURL(_ string: String) -> URL? {

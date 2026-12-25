@@ -103,6 +103,7 @@ struct SourceSettings: View {
                 Task {
                     SourceMemory.removeAll()
                     savedUpdates.clear()
+                    CatalogSnapshots.clear()
                     await Artwork.clearCache()
                     clearingCache = false
                     cacheCleared = true
@@ -164,7 +165,7 @@ struct SourceSettings: View {
             .accessibilityIdentifier("new-chapter-notifications")
             .disabled(changingNotifications)
 
-            Text("Get alerts for bookmarked manga. iOS decides when checks run in the background.")
+            Text("Get alerts when bookmarked manga have new chapters. Your library updates even when alerts are off.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
             if chapterAlerts.permissionDenied {
