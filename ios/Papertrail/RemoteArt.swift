@@ -238,6 +238,7 @@ struct PageArtwork: View {
     let scrolling: Bool
     let quality: ReaderImageQuality
     var active = true
+    var scrollingWidth: CGFloat? = nil
     let didLoad: (Int) -> Void
     var didReachEnd: ((Int) -> Void)? = nil
     @State private var image: UIImage?
@@ -253,7 +254,10 @@ struct PageArtwork: View {
         let active: Bool
     }
 
-    private var placeholderHeight: CGFloat? { scrolling && aspectRatio == nil ? 440 : nil }
+    private var scrollingHeight: CGFloat? {
+        guard scrolling, let scrollingWidth else { return nil }
+        return aspectRatio.map { scrollingWidth / $0 } ?? 440
+    }
 
     var body: some View {
         Group {
@@ -284,6 +288,7 @@ struct PageArtwork: View {
                                 .onAppear { didReachEnd?(page) }
                         }
                     }
+                    .shelfEntrance()
                 }
             } else if let failure {
                 ShelfStateView(failure: failure, title: "Page \(page + 1) unavailable",
@@ -293,12 +298,11 @@ struct PageArtwork: View {
                 LoadingSkeleton(label: "Loading page \(page + 1)") {
                     ReaderPageSkeleton()
                 }
-                .frame(height: placeholderHeight)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: scrolling ? nil : .infinity)
         .background(Color.papertrailInk)
-        .aspectRatio(scrolling ? aspectRatio : nil, contentMode: .fit)
+        .frame(height: scrollingHeight)
         .task(id: LoadRequest(url: url, quality: quality, attempt: attempt, active: active)) {
             failure = nil
             guard active else {
@@ -325,7 +329,7 @@ struct PageArtwork: View {
                     throw SourceFailure.noPages
                 }
                 try Task.checkCancellation()
-                if aspectRatio == nil { aspectRatio = loaded.size.width / loaded.size.height }
+                aspectRatio = loaded.size.width / loaded.size.height
                 image = loaded
                 didLoad(page)
             } catch {
@@ -346,6 +350,5 @@ struct PageArtwork: View {
             .scaledToFit()
             .frame(maxWidth: .infinity)
             .accessibilityLabel("Page \(page + 1)")
-            .shelfEntrance()
     }
 }

@@ -34,8 +34,8 @@ targets:
         SWIFT_VERSION: "5.0"
         SWIFT_OBJC_BRIDGING_HEADER: Papertrail/Support/ComicArchive.h
         OTHER_LDFLAGS: "$(inherited) -larchive"
-        MARKETING_VERSION: "0.1.1"
-        CURRENT_PROJECT_VERSION: 84
+        MARKETING_VERSION: "0.1.2"
+        CURRENT_PROJECT_VERSION: 85
 schemes:
   Papertrail:
     build:

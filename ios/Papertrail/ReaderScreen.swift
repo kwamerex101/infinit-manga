@@ -19,6 +19,7 @@ extension Chapter {
 
 struct ReaderScreen: View {
     @Environment(ReadingStore.self) private var library
+    @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.verticalSizeClass) private var verticalSizeClass
     @AppStorage("reading-layout") private var layout = ReadingLayout.automatic
@@ -27,6 +28,7 @@ struct ReaderScreen: View {
     @State private var chapter: Chapter
     @State private var chapters: [ChapterContent] = []
     @State private var page = 0
+    @State private var pendingProgress: Int?
     @State private var loadedPages: Set<Int> = []
     @State private var viewedPageEnds: Set<Int> = []
     @State private var manuallyUnread: Set<String> = []
@@ -114,11 +116,25 @@ struct ReaderScreen: View {
         .onChange(of: page) { previous, current in
             guard let active = book.segment(at: current) else { return }
             let content = active.content
-            library.record(content.chapter, manga: content.manga, page: current - active.start)
+            pendingProgress = current
             if let old = book.segment(at: previous), old.content.chapter.localKey != content.chapter.localKey {
                 showCaption(content.chapter.displayTitle, icon: "book")
             }
         }
+        .task(id: pendingProgress) {
+            guard pendingProgress != nil else { return }
+            do { try await Task.sleep(for: .milliseconds(400)) } catch { return }
+            saveProgress()
+        }
+        .onChange(of: scenePhase) { if scenePhase != .active { saveProgress() } }
+        .onDisappear { saveProgress() }
+    }
+
+    private func saveProgress() {
+        guard let index = pendingProgress,
+              let segment = ReadingBook(chapters, quality: imageQuality).segment(at: index) else { return }
+        pendingProgress = nil
+        library.record(segment.content.chapter, manga: segment.content.manga, page: index - segment.start)
     }
 
     private func chapterUnavailable(_ failure: SourceLoadFailure) -> some View {
@@ -326,6 +342,7 @@ struct ReaderScreen: View {
     private struct ContinuationKey: Equatable { let next: String?; let retry: Int }
 
     private func load(_ requested: Chapter) async {
+        saveProgress()
         chapters = []
         caption = nil
         failure = nil
@@ -589,6 +606,7 @@ private struct ContinuousPages: View {
     let didLoad: (Int) -> Void
     let didReachEnd: (Int) -> Void
     @State private var scrollID: Int?
+    @State private var reportedPage: Int?
     @State private var loaded: Set<Int> = []
 
     var body: some View {
@@ -605,11 +623,9 @@ private struct ContinuousPages: View {
                                     .padding(14)
                                     .accessibilityAddTraits(.isHeader)
                             }
-                            PageArtwork(chapter: entry.chapter, url: entry.url, deferredPages: entry.deferredPages, page: entry.number,
-                                        scrolling: true, quality: quality, active: abs(index - page) <= 1, didLoad: { _ in
-                                            loaded.insert(index)
-                                            didLoad(index)
-                                        })
+                            ContinuousPageArtwork(entry: entry, viewport: viewport.size, quality: quality) {
+                                if loaded.insert(index).inserted { didLoad(index) }
+                            }
                         }
                         .background {
                             if entry.isLast && loaded.contains(index) {
@@ -628,12 +644,14 @@ private struct ContinuousPages: View {
             .scrollPosition(id: $scrollID, anchor: .top)
             .onAppear { scrollID = page }
             .onChange(of: page) {
-                guard scrollID != page else { return }
+                guard reportedPage != page, scrollID != page else { return }
                 let adjacent = scrollID.map { abs($0 - page) <= 2 } ?? false
                 withAnimation(adjacent && !reduceMotion ? ShelfMotion.layout : nil) { scrollID = page }
             }
             .onChange(of: scrollID) {
-                if let scrollID, scrollID != page { page = scrollID }
+                guard let scrollID else { return }
+                reportedPage = scrollID
+                if scrollID != page { page = scrollID }
             }
             .onPreferenceChange(EndPosition.self) { frames in
                 for (index, y) in frames where y <= viewport.size.height + 2 && y > 0 {
@@ -648,6 +666,24 @@ private struct ContinuousPages: View {
         static func reduce(value: inout [Int: CGFloat], nextValue: () -> [Int: CGFloat]) {
             value.merge(nextValue(), uniquingKeysWith: { _, latest in latest })
         }
+    }
+}
+
+private struct ContinuousPageArtwork: View {
+    let entry: ReadingBook.Page
+    let viewport: CGSize
+    let quality: ReaderImageQuality
+    let didLoad: () -> Void
+    @State private var nearViewport = false
+
+    var body: some View {
+        PageArtwork(chapter: entry.chapter, url: entry.url, deferredPages: entry.deferredPages, page: entry.number,
+                    scrolling: true, quality: quality, active: nearViewport,
+                    scrollingWidth: viewport.width, didLoad: { _ in didLoad() })
+            .onGeometryChange(for: Bool.self) { proxy in
+                let frame = proxy.frame(in: .named("chapter"))
+                return frame.maxY >= -viewport.height && frame.minY <= viewport.height * 2
+            } action: { nearViewport = $0 }
     }
 }
 

@@ -422,7 +422,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 84;
+				CURRENT_PROJECT_VERSION = 85;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Papertrail/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "infinit manga";
@@ -432,7 +432,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				OTHER_LDFLAGS = "$(inherited) -larchive";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.infinitmanga.reader;
 				SDKROOT = iphoneos;
@@ -503,7 +503,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 84;
+				CURRENT_PROJECT_VERSION = 85;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Papertrail/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "infinit manga";
@@ -513,7 +513,7 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.1;
+				MARKETING_VERSION = 0.1.2;
 				OTHER_LDFLAGS = "$(inherited) -larchive";
 				PRODUCT_BUNDLE_IDENTIFIER = dev.infinitmanga.reader;
 				SDKROOT = iphoneos;
