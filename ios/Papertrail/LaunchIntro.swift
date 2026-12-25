@@ -5,14 +5,25 @@ import UIKit
 struct LaunchIntro: ViewModifier {
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorScheme) private var colorScheme
     @State private var finished = false
     @State private var player: AVPlayer?
     @State private var hasVideoFrame = false
 
-    private static let clipURL = Bundle.main.url(forResource: "LaunchIntro", withExtension: "mov")
+    private static let darkClipURL = Bundle.main.url(forResource: "LaunchIntro", withExtension: "mov")
+    private static let lightClipURL = Bundle.main.url(forResource: "LaunchIntroLight", withExtension: "mov")
+
+    private struct PlaybackContext: Equatable {
+        let scenePhase: ScenePhase
+        let clipURL: URL?
+    }
+
+    private var clipURL: URL? {
+        colorScheme == .dark ? Self.darkClipURL : Self.lightClipURL
+    }
 
     private var isShowing: Bool {
-        !finished && !reduceMotion && Self.clipURL != nil
+        !finished && !reduceMotion && clipURL != nil
     }
 
     func body(content: Content) -> some View {
@@ -23,7 +34,7 @@ struct LaunchIntro: ViewModifier {
                 if isShowing {
                     splash
                         .transition(.opacity)
-                        .task(id: scenePhase) {
+                        .task(id: PlaybackContext(scenePhase: scenePhase, clipURL: clipURL)) {
                             await updatePlayback()
                         }
                         .onDisappear { player = nil }
@@ -43,7 +54,7 @@ struct LaunchIntro: ViewModifier {
     private var splash: some View {
         GeometryReader { geometry in
             ZStack {
-                Color.papertrailBackground
+                Color("LaunchBackground")
                 if !hasVideoFrame {
                     Image("LaunchIntroPoster")
                         .resizable()
@@ -52,8 +63,10 @@ struct LaunchIntro: ViewModifier {
                 }
                 if let player {
                     LaunchVideoSurface(player: player) {
+                        guard self.player === player else { return }
                         hasVideoFrame = true
                     }
+                    .id(ObjectIdentifier(player))
                 }
             }
         }
@@ -63,12 +76,19 @@ struct LaunchIntro: ViewModifier {
 
     @MainActor
     private func updatePlayback() async {
-        guard isShowing, let url = Self.clipURL else { return }
+        guard isShowing, let url = clipURL else { return }
         switch scenePhase {
         case .active:
-            let playback = player ?? AVPlayer(url: url)
-            playback.isMuted = true
-            player = playback
+            let playback: AVPlayer
+            if let player, (player.currentItem?.asset as? AVURLAsset)?.url == url {
+                playback = player
+            } else {
+                player?.pause()
+                hasVideoFrame = false
+                playback = AVPlayer(url: url)
+                playback.isMuted = true
+                player = playback
+            }
             playback.play()
             // A failed or interrupted decode must never block the shelf.
             try? await Task.sleep(for: .seconds(5))

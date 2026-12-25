@@ -36,6 +36,11 @@ enum Artwork {
         diskCapacity: 64 * 1024 * 1024,
         directory: CacheStorage.locations.covers
     )
+    private nonisolated static let pageCache = URLCache(
+        memoryCapacity: 8 * 1024 * 1024,
+        diskCapacity: 128 * 1024 * 1024,
+        directory: CacheStorage.locations.readerPages
+    )
     private nonisolated static let coverSession: URLSession = {
         let config = URLSessionConfiguration.default
         config.urlCache = coverCache
@@ -46,6 +51,15 @@ enum Artwork {
         return URLSession(configuration: config)
     }()
     private nonisolated static let pageSession: URLSession = {
+        let config = URLSessionConfiguration.default
+        config.urlCache = pageCache
+        config.requestCachePolicy = .useProtocolCachePolicy
+        config.httpCookieStorage = nil
+        config.urlCredentialStorage = nil
+        config.timeoutIntervalForRequest = 25
+        return URLSession(configuration: config)
+    }()
+    private nonisolated static let mangaDexPageSession: URLSession = {
         let config = URLSessionConfiguration.ephemeral
         config.urlCache = nil
         config.httpCookieStorage = nil
@@ -81,14 +95,19 @@ enum Artwork {
         let requests = Array(pending.values)
         for request in requests { request.cancel() }
         for request in requests { _ = await request.result }
-        memory.removeAllObjects()
+        discardDecodedImages()
         coverCache.removeAllCachedResponses()
+        pageCache.removeAllCachedResponses()
         CacheStorage.clearLegacyCovers()
+    }
+
+    static func discardDecodedImages() {
+        memory.removeAllObjects()
     }
 
     private static func image(at url: URL, size: Int, kind: Kind, quality: ReaderImageQuality?, referer: URL? = nil, prefetch: Bool) async throws -> UIImage {
         try Task.checkCancellation()
-        let key = "\(kind.rawValue):\(quality?.rawValue ?? String(size)):\(url.absoluteString)"
+        let key = "\(kind.rawValue):\(quality?.rawValue ?? String(size)):\(referer?.absoluteString ?? ""):\(url.absoluteString)"
         // Cover requests go through URLCache so the server's freshness and validation rules apply.
         if kind != .cover, let cached = memory.object(forKey: key as NSString) { return cached }
         if let existing = pending[key] { return try await existing.value }
@@ -108,7 +127,14 @@ enum Artwork {
     }
 
     nonisolated private static func decode(_ url: URL, size: Int, kind: Kind, quality: ReaderImageQuality?, referer: URL?) async throws -> CGImage {
-        let session = kind == .cover ? coverSession : pageSession
+        let session: URLSession
+        switch kind {
+        case .cover: session = coverSession
+        case .readerPage: session = pageSession
+        case .mangaDexPage: session = mangaDexPageSession
+        }
+        var request = URLRequest(url: url)
+        if let referer { request.setValue(referer.absoluteString, forHTTPHeaderField: "Referer") }
         let started = Date()
         var status: HTTPURLResponse?
         var count = 0
@@ -116,12 +142,10 @@ enum Artwork {
         defer {
             if kind == .mangaDexPage {
                 MangaDex.report(url: url, success: success, response: status, bytes: count, started: started)
-            } else if kind == .cover, !success, status != nil {
-                session.configuration.urlCache?.removeCachedResponse(for: URLRequest(url: url))
+            } else if !success, status != nil {
+                session.configuration.urlCache?.removeCachedResponse(for: request)
             }
         }
-        var request = URLRequest(url: url)
-        if let referer { request.setValue(referer.absoluteString, forHTTPHeaderField: "Referer") }
         let bytes: Data
         if ReadingSource.match(url) == .brainRotComics, url.path.hasPrefix("/wp-content/uploads/") {
             bytes = try await SourceWebPage.brainRotImage(url)

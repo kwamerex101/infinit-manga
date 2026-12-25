@@ -135,7 +135,7 @@ enum ReadingSource: String, Codable, CaseIterable, Identifiable, Sendable {
             case .manhuaPlus, .vortexScans, .brainRotComics: try await mangaWebsite.catalog(page: page)
             case .dynastyReader: try await DynastyReader.catalog(page: page)
             case .mangapill: try await Mangapill.catalog()
-            case .comix: throw SourceFailure.unavailable
+            case .comix: try await Comix.catalog()
             }
         }
     }
@@ -173,10 +173,7 @@ enum ReadingSource: String, Codable, CaseIterable, Identifiable, Sendable {
     }
 
     func chapters(_ series: Series, offset: Int, ascending: Bool, refresh: Bool = false) async throws -> ChapterList {
-        if self == .mangaKatana { return MangaKatana.chapters(series, offset: offset, ascending: ascending) }
-        if self == .asuraScans { return AsuraScans.chapters(series, offset: offset, ascending: ascending) }
-        let key = SourceMemory.ChapterPage(series: .init(source: self, id: series.id), offset: offset, ascending: ascending)
-        return try await SourceMemory.chapterLists.value(for: key, refresh: refresh) {
+        let load: @Sendable () async throws -> ChapterList = {
             switch self {
             case .roliaScan: try await RoliaScan.live.chapters(series.id, offset: offset, ascending: ascending)
             case .mangaDex: try await MangaDex.chapters(series.id, offset: offset, ascending: ascending)
@@ -189,6 +186,10 @@ enum ReadingSource: String, Codable, CaseIterable, Identifiable, Sendable {
             case .comix: throw SourceFailure.unavailable
             }
         }
+        // These sources already delivered the chapter list with the series.
+        if series.listedChapters != nil { return try await load() }
+        let key = SourceMemory.ChapterPage(series: .init(source: self, id: series.id), offset: offset, ascending: ascending)
+        return try await SourceMemory.chapterLists.value(for: key, refresh: refresh, load: load)
     }
 
     func content(_ chapter: Chapter) async throws -> ChapterContent {
@@ -210,33 +211,19 @@ enum ReadingSource: String, Codable, CaseIterable, Identifiable, Sendable {
         return try await SourceMemory.chapters.value(for: .init(source: self, id: chapter.source.absoluteString), load: load)
     }
 
-    func chaptersForAlerts(_ manga: Manga) async throws -> ChapterList {
-        // Background expiration should cancel these requests directly.
+    func seriesForChapterRefresh(_ manga: Manga, force: Bool) async throws -> Series {
+        let id: String
         switch self {
         case .roliaScan:
-            let series = try await RoliaScan.live.series(manga.slug)
-            return try await RoliaScan.live.chapters(series.id, offset: 0, ascending: false)
-        case .mangaDex:
-            return try await MangaDex.chapters(manga.slug, offset: 0, ascending: false)
-        case .mangaKatana:
-            let series = try await MangaKatana.series(manga.slug)
-            return MangaKatana.chapters(series, offset: 0, ascending: false)
-        case .asuraScans:
-            let series = try await AsuraScans.series(manga.slug)
-            return AsuraScans.chapters(series, offset: 0, ascending: false)
-        case .webtoon:
-            return try await Webtoon.chapters(manga.slug, offset: 0, ascending: false)
-        case .manhuaPlus, .vortexScans, .brainRotComics:
-            let series = try await mangaWebsite.series(manga.slug)
-            return mangaWebsite.chapters(series, offset: 0, ascending: false)
-        case .mangapill:
-            let series = try await Mangapill.series(manga.slug)
-            return Mangapill.chapters(series, offset: 0, ascending: false)
-        case .comix: throw SourceFailure.unavailable
-        case .dynastyReader:
-            let series = try await DynastyReader.series(manga.slug)
-            return DynastyReader.chapters(series, offset: 0, ascending: false)
+            id = try await SourceMemory.seriesIDs.value(for: .init(source: self, id: manga.slug), refresh: force) {
+                try await series(manga.slug, refresh: force).id
+            }
+        case .mangaDex, .webtoon:
+            id = manga.slug
+        default:
+            return try await series(manga.slug, refresh: true)
         }
+        return Series(manga: manga, id: id, synopsis: "", first: nil)
     }
 
     func refreshedPage(_ chapter: Chapter, index: Int, original: URL, quality: ReaderImageQuality) async throws -> URL {
