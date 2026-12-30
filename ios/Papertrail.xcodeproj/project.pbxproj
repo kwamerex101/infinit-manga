@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		0AC98C8FC9E4EEE6CFE43A17 /* ComicDownloadViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBD485EFD141A2EE0B4D6001 /* ComicDownloadViews.swift */; };
+		0E2DA5792BDD5F02F8308F4B /* LibraryFile.swift in Sources */ = {isa = PBXBuildFile; fileRef = 048B5481355690C76BD02D7C /* LibraryFile.swift */; };
 		0F1279693E4870C7D5A90FE9 /* NovelShelf.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B39B8C8644A515F017A01AC /* NovelShelf.swift */; };
 		1126D81088BAC0261E4E06CB /* AnimeCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = 771116ABEA6860525A52A34B /* AnimeCatalog.swift */; };
 		1A5A62DC992226AC7A1EDC23 /* ChapterPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = FFD7640B5C74D64A9E849E64 /* ChapterPicker.swift */; };
@@ -24,6 +25,7 @@
 		57FE51F1AB93147A356EDC85 /* DynastyReader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 29749D68BFEDF9575D32A840 /* DynastyReader.swift */; };
 		60FFA571B6AA37B299A24A75 /* ComicSources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06796BAD2E1AA73C8E48C06D /* ComicSources.swift */; };
 		6FD0B7FF6A501D819748ABF9 /* ReadingStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D545E17FD0A26594A48921BE /* ReadingStore.swift */; };
+		709CF0CAB496045BE6C8C104 /* LibraryMerge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9B4DB46A73DEF22F158859FB /* LibraryMerge.swift */; };
 		77FF501538DD01A6736013AB /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 1B86FA1B4650443D0650FD5A /* Assets.xcassets */; };
 		7A2B8BD6A6CACA22AC2E0280 /* SourceSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD86C1461DF021E5EB0DF408 /* SourceSettings.swift */; };
 		84C46C43AD6DDA27E14859B6 /* XOXOComics.swift in Sources */ = {isa = PBXBuildFile; fileRef = F239949373CF232CCA822C03 /* XOXOComics.swift */; };
@@ -46,6 +48,7 @@
 		BAD42EC1E643C8F4C631366F /* CacheStorage.swift in Sources */ = {isa = PBXBuildFile; fileRef = C4263FB30FF89A1CDF2E15CA /* CacheStorage.swift */; };
 		BB075D7876D9E98BE7F87560 /* AniWatchPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F160E8075D3136BBF24F182 /* AniWatchPlayer.swift */; };
 		BC030F29DB23BDD8E5AB89DB /* NovelLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = E74271857D27F3211E97637E /* NovelLibrary.swift */; };
+		C57B9A67A3E77A6B1EF37445 /* Comix.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0B84A15123BBC02653ABF014 /* Comix.swift */; };
 		CA50F1F297590C1DBD29858D /* AsuraScans.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CA656D94A6809569CAB270A /* AsuraScans.swift */; };
 		D407E4008EEF867A696D34E5 /* AnimePlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 326BF8CA4A1057440C09970F /* AnimePlayer.swift */; };
 		D7D9A6CF2A23DE5C01A3BABB /* SwiftSoup in Frameworks */ = {isa = PBXBuildFile; productRef = 56E3FDCD9DAA07136053D7DF /* SwiftSoup */; };
@@ -54,9 +57,9 @@
 		DB8553ED55DC0869BB8A9320 /* MangaAgent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 858661049A944322EE1ADFB7 /* MangaAgent.swift */; };
 		DDA6885BC2A7B49D0E1B09BA /* RoliaScan.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59D46120D54023EAC9D282CB /* RoliaScan.swift */; };
 		DDCADBD8BD89FB6D1A2B233C /* LoadingSkeleton.swift in Sources */ = {isa = PBXBuildFile; fileRef = 40E3ED5DBC61F834EB95AD99 /* LoadingSkeleton.swift */; };
+		E07003914D074010E1792B0B /* CloudLibrarySync.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB24441E6FA2A9EB906D4284 /* CloudLibrarySync.swift */; };
 		E4A90A61172158F418D7A433 /* RemoteArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 744D1967B959D7C8F458DFA8 /* RemoteArt.swift */; };
 		E7157F50C25DC952F5D91D1E /* SourceWebPage.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5507903314067CEF51DC4A6 /* SourceWebPage.swift */; };
-		4F45A51308732D08B540403A /* Comix.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0998EC87AA327642D6301CED /* Comix.swift */; };
 		E96CC9442769E34B8E4C57BD /* ShelfPresentation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 275534B46FD1785F2A20FED7 /* ShelfPresentation.swift */; };
 		EB7ACAC9FBA66D0EBE28B3D4 /* LaunchIntro.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F4B5AF16083C47E382A6D67 /* LaunchIntro.swift */; };
 		EF663FD4E880CAD45C88F8B4 /* WebsiteSources.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94C73232EA23932B62D3F0FF /* WebsiteSources.swift */; };
@@ -65,8 +68,10 @@
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
+		048B5481355690C76BD02D7C /* LibraryFile.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFile.swift; sourceTree = "<group>"; };
 		06796BAD2E1AA73C8E48C06D /* ComicSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ComicSources.swift; sourceTree = "<group>"; };
 		076DF45066F12A0B6A492FEF /* FlixMovieCatalog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlixMovieCatalog.swift; sourceTree = "<group>"; };
+		0B84A15123BBC02653ABF014 /* Comix.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Comix.swift; sourceTree = "<group>"; };
 		12F5AD888A3F5FE3765051FD /* MediaMode.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MediaMode.swift; sourceTree = "<group>"; };
 		1B39B8C8644A515F017A01AC /* NovelShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NovelShelf.swift; sourceTree = "<group>"; };
 		1B86FA1B4650443D0650FD5A /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
@@ -99,6 +104,7 @@
 		94C73232EA23932B62D3F0FF /* WebsiteSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WebsiteSources.swift; sourceTree = "<group>"; };
 		96A9BF1B419E336CD0CC61E5 /* SeriesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SeriesView.swift; sourceTree = "<group>"; };
 		96ADC2D071B96C6F05CAC852 /* NovelSources.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NovelSources.swift; sourceTree = "<group>"; };
+		9B4DB46A73DEF22F158859FB /* LibraryMerge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryMerge.swift; sourceTree = "<group>"; };
 		9D925A7ABFB44BC4747C24BF /* ComicArchive.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = ComicArchive.h; sourceTree = "<group>"; };
 		A7BBB22E6E4B3CD328967410 /* NovelAgent.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NovelAgent.swift; sourceTree = "<group>"; };
 		AB2D6B52E35A72D1137C33B1 /* AnimeShelf.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AnimeShelf.swift; sourceTree = "<group>"; };
@@ -119,8 +125,8 @@
 		E783740603FBAC2475B18073 /* ReaderScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReaderScreen.swift; sourceTree = "<group>"; };
 		F239949373CF232CCA822C03 /* XOXOComics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = XOXOComics.swift; sourceTree = "<group>"; };
 		F5507903314067CEF51DC4A6 /* SourceWebPage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceWebPage.swift; sourceTree = "<group>"; };
-		0998EC87AA327642D6301CED /* Comix.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Comix.swift; sourceTree = "<group>"; };
 		F6E8965602A248015B2312F6 /* Webtoon.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Webtoon.swift; sourceTree = "<group>"; };
+		FB24441E6FA2A9EB906D4284 /* CloudLibrarySync.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CloudLibrarySync.swift; sourceTree = "<group>"; };
 		FFD7640B5C74D64A9E849E64 /* ChapterPicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ChapterPicker.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
@@ -154,18 +160,22 @@
 				C4263FB30FF89A1CDF2E15CA /* CacheStorage.swift */,
 				B637C9B278CB7B78AA7F4422 /* ChapterAlerts.swift */,
 				FFD7640B5C74D64A9E849E64 /* ChapterPicker.swift */,
+				FB24441E6FA2A9EB906D4284 /* CloudLibrarySync.swift */,
 				4C60D3C5B4669F5EEC83B89F /* ComicDownloads.swift */,
 				BBD485EFD141A2EE0B4D6001 /* ComicDownloadViews.swift */,
 				3BCE60C1DBB383784BD1BA73 /* ComicLibrary.swift */,
 				B01AC44602281A9058316D5F /* ComicReader.swift */,
 				6A390A36195375A322512E88 /* ComicShelf.swift */,
 				06796BAD2E1AA73C8E48C06D /* ComicSources.swift */,
+				0B84A15123BBC02653ABF014 /* Comix.swift */,
 				29749D68BFEDF9575D32A840 /* DynastyReader.swift */,
 				E070CEEF1404F10A98C5B961 /* FirstLaunchWalkthrough.swift */,
 				076DF45066F12A0B6A492FEF /* FlixMovieCatalog.swift */,
 				282973E6006985BAE1820147 /* GetComics.swift */,
 				529C015226B696F9095DBF6D /* Info.plist */,
 				7F4B5AF16083C47E382A6D67 /* LaunchIntro.swift */,
+				048B5481355690C76BD02D7C /* LibraryFile.swift */,
+				9B4DB46A73DEF22F158859FB /* LibraryMerge.swift */,
 				40E3ED5DBC61F834EB95AD99 /* LoadingSkeleton.swift */,
 				858661049A944322EE1ADFB7 /* MangaAgent.swift */,
 				897A3806E0B3CEBC71E0929A /* MangaAgentView.swift */,
@@ -190,7 +200,6 @@
 				D38E33F1E10C46F10C22CDBE /* SourceMemoryCache.swift */,
 				AD86C1461DF021E5EB0DF408 /* SourceSettings.swift */,
 				F5507903314067CEF51DC4A6 /* SourceWebPage.swift */,
-				0998EC87AA327642D6301CED /* Comix.swift */,
 				94C73232EA23932B62D3F0FF /* WebsiteSources.swift */,
 				F6E8965602A248015B2312F6 /* Webtoon.swift */,
 				F239949373CF232CCA822C03 /* XOXOComics.swift */,
@@ -309,17 +318,21 @@
 				BAD42EC1E643C8F4C631366F /* CacheStorage.swift in Sources */,
 				A8DD5668721DDE61BF22A1AC /* ChapterAlerts.swift in Sources */,
 				1A5A62DC992226AC7A1EDC23 /* ChapterPicker.swift in Sources */,
+				E07003914D074010E1792B0B /* CloudLibrarySync.swift in Sources */,
 				0AC98C8FC9E4EEE6CFE43A17 /* ComicDownloadViews.swift in Sources */,
 				3BE09357A3A5ACF9F5CDA822 /* ComicDownloads.swift in Sources */,
 				388105166A7FF603DBF3882C /* ComicLibrary.swift in Sources */,
 				B8F037728EE84D9DB0E0D84D /* ComicReader.swift in Sources */,
 				8E6E51A94F8963F9ECA7A7F9 /* ComicShelf.swift in Sources */,
 				60FFA571B6AA37B299A24A75 /* ComicSources.swift in Sources */,
+				C57B9A67A3E77A6B1EF37445 /* Comix.swift in Sources */,
 				57FE51F1AB93147A356EDC85 /* DynastyReader.swift in Sources */,
 				3070A1BEB97D5CF8329DA35B /* FirstLaunchWalkthrough.swift in Sources */,
 				506274430EB84B438E3158F0 /* FlixMovieCatalog.swift in Sources */,
 				FE4F4E6CF2E7F8BA1D5241D3 /* GetComics.swift in Sources */,
 				EB7ACAC9FBA66D0EBE28B3D4 /* LaunchIntro.swift in Sources */,
+				0E2DA5792BDD5F02F8308F4B /* LibraryFile.swift in Sources */,
+				709CF0CAB496045BE6C8C104 /* LibraryMerge.swift in Sources */,
 				DDCADBD8BD89FB6D1A2B233C /* LoadingSkeleton.swift in Sources */,
 				DB8553ED55DC0869BB8A9320 /* MangaAgent.swift in Sources */,
 				3D8BDFC4CE9DF0C10726D5B6 /* MangaAgentView.swift in Sources */,
@@ -344,7 +357,6 @@
 				A14A17DCCA0932B43588507D /* SourceMemoryCache.swift in Sources */,
 				7A2B8BD6A6CACA22AC2E0280 /* SourceSettings.swift in Sources */,
 				E7157F50C25DC952F5D91D1E /* SourceWebPage.swift in Sources */,
-				4F45A51308732D08B540403A /* Comix.swift in Sources */,
 				EF663FD4E880CAD45C88F8B4 /* WebsiteSources.swift in Sources */,
 				AAC98FF384EFE7807241D121 /* Webtoon.swift in Sources */,
 				84C46C43AD6DDA27E14859B6 /* XOXOComics.swift in Sources */,
@@ -421,8 +433,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Papertrail/Papertrail.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Papertrail/PapertrailMac.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 85;
+				CURRENT_PROJECT_VERSION = 86;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Papertrail/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "infinit manga";
@@ -432,13 +447,15 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.2;
+				MARKETING_VERSION = 0.2.0;
 				OTHER_LDFLAGS = "$(inherited) -larchive";
-				PRODUCT_BUNDLE_IDENTIFIER = dev.infinitmanga.reader;
+				PAPERTRAIL_CLOUDKIT_ENVIRONMENT = Production;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homekare.infinitmanga;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = Papertrail/Support/ComicArchive.h;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Release;
 		};
@@ -502,8 +519,11 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = Papertrail/Papertrail.entitlements;
+				"CODE_SIGN_ENTITLEMENTS[sdk=macosx*]" = Papertrail/PapertrailMac.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
-				CURRENT_PROJECT_VERSION = 85;
+				CURRENT_PROJECT_VERSION = 86;
+				DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER = NO;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_FILE = Papertrail/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = "infinit manga";
@@ -513,13 +533,15 @@
 					"$(inherited)",
 					"@executable_path/Frameworks",
 				);
-				MARKETING_VERSION = 0.1.2;
+				MARKETING_VERSION = 0.2.0;
 				OTHER_LDFLAGS = "$(inherited) -larchive";
-				PRODUCT_BUNDLE_IDENTIFIER = dev.infinitmanga.reader;
+				PAPERTRAIL_CLOUDKIT_ENVIRONMENT = Development;
+				PRODUCT_BUNDLE_IDENTIFIER = com.homekare.infinitmanga;
 				SDKROOT = iphoneos;
+				SUPPORTS_MACCATALYST = YES;
 				SWIFT_OBJC_BRIDGING_HEADER = Papertrail/Support/ComicArchive.h;
 				SWIFT_VERSION = 5.0;
-				TARGETED_DEVICE_FAMILY = 1;
+				TARGETED_DEVICE_FAMILY = "1,2";
 			};
 			name = Debug;
 		};

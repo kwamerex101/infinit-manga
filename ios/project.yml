@@ -10,7 +10,9 @@ targets:
   Papertrail:
     type: application
     platform: iOS
-    sources: [Papertrail]
+    sources:
+      - path: Papertrail
+        excludes: ["*.entitlements"]
     info:
       path: Papertrail/Info.plist
       properties:
@@ -24,18 +26,27 @@ targets:
       - package: SwiftSoup
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: dev.infinitmanga.reader
+        PRODUCT_BUNDLE_IDENTIFIER: com.homekare.infinitmanga
         GENERATE_INFOPLIST_FILE: YES
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_CFBundleDisplayName: infinit manga
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.books
         INFOPLIST_KEY_UISupportedInterfaceOrientations_iPhone: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
-        TARGETED_DEVICE_FAMILY: 1
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MACCATALYST: YES
+        DERIVE_MACCATALYST_PRODUCT_BUNDLE_IDENTIFIER: NO
+        CODE_SIGN_ENTITLEMENTS: Papertrail/Papertrail.entitlements
+        "CODE_SIGN_ENTITLEMENTS[sdk=macosx*]": Papertrail/PapertrailMac.entitlements
         SWIFT_VERSION: "5.0"
         SWIFT_OBJC_BRIDGING_HEADER: Papertrail/Support/ComicArchive.h
         OTHER_LDFLAGS: "$(inherited) -larchive"
-        MARKETING_VERSION: "0.1.2"
-        CURRENT_PROJECT_VERSION: 85
+        MARKETING_VERSION: "0.2.0"
+        CURRENT_PROJECT_VERSION: 86
+      configs:
+        Debug:
+          PAPERTRAIL_CLOUDKIT_ENVIRONMENT: Development
+        Release:
+          PAPERTRAIL_CLOUDKIT_ENVIRONMENT: Production
 schemes:
   Papertrail:
     build:

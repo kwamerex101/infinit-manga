@@ -40,16 +40,16 @@ final class AnimeLibrary {
         var aniWatchTitles: [String: AniWatchTitle]? = nil
     }
 
-    private let file: URL
+    private let storage: LibraryFile<State>
     private var state = State()
     private var canSave = true
     private(set) var saveError = false
 
     init(file: URL = URL.applicationSupportDirectory.appending(path: "Papertrail/anime.json")) {
-        self.file = file
-        if FileManager.default.fileExists(atPath: file.path) {
+        storage = LibraryFile(file)
+        if storage.exists {
             do {
-                state = try JSONDecoder().decode(State.self, from: Data(contentsOf: file))
+                state = try storage.load()
             } catch {
                 canSave = false
                 saveError = true
@@ -179,11 +179,22 @@ final class AnimeLibrary {
         "\(episode.id)/\(source.id)"
     }
 
+    var cloudLibrary: CloudLibrary {
+        CloudLibrary(name: "anime", merge: { [self] remote, account in
+            guard canSave, !saveError else { return nil }
+            let result = try storage.merge(state, with: remote, account: account, empty: State(), using: .anime)
+            if let restored = result.state { state = restored }
+            return result.upload
+        }, acknowledge: { [self] payload, account in
+            guard canSave, !saveError else { return }
+            try storage.acknowledge(state, payload: payload, account: account)
+        })
+    }
+
     private func save() {
         guard canSave else { return }
         do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(state).write(to: file, options: .atomic)
+            try storage.save(state)
             saveError = false
         } catch {
             saveError = true

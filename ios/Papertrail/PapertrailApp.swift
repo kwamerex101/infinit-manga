@@ -6,6 +6,7 @@ struct PapertrailApp: App {
     @UIApplicationDelegateAdaptor(ChapterNotificationDelegate.self) private var notificationDelegate
     @Environment(\.scenePhase) private var scenePhase
     @State private var library = ReadingStore()
+    @State private var cloudSync = CloudLibrarySync()
     @State private var savedUpdates = SavedChapterUpdates()
     @State private var libraryRefreshSignal: AsyncStream<Void>.Continuation?
     @State private var comicLibrary = ComicLibrary()
@@ -82,11 +83,21 @@ struct PapertrailApp: App {
                     ShelfHaptics.tap.play()
                     return .systemAction
                 })
+                .onChange(of: library.hadLibraryFile) {
+                    if library.hadLibraryFile { walkthroughStep = WalkthroughStep.complete.rawValue }
+                }
                 .onChange(of: chapterAlerts.pendingChapter, initial: true) {
                     if chapterAlerts.pendingChapter != nil { mediaMode = .manga }
                 }
                 .task(id: scenePhase) {
                     await monitorLibrary()
+                }
+                .task(id: scenePhase) {
+                    await monitorCloudLibrary()
+                }
+                .onReceive(NotificationCenter.default.publisher(for: CloudLibrarySync.didSave)) { notification in
+                    guard let name = notification.object as? String else { return }
+                    cloudSync.request(cloudLibraries.filter { $0.name == name })
                 }
                 .onChange(of: libraryRefresh) {
                     libraryRefreshSignal?.yield()
@@ -96,9 +107,25 @@ struct PapertrailApp: App {
                     Artwork.discardDecodedImages()
                 }
         }
+        #if !targetEnvironment(macCatalyst)
         .backgroundTask(.appRefresh(SavedChapterUpdates.refreshID)) {
             await savedUpdates.scheduleBackgroundRefresh(library)
             await savedUpdates.refresh(library, alerts: chapterAlerts, background: true)
+        }
+        #endif
+    }
+
+    private var cloudLibraries: [CloudLibrary] {
+        [library.cloudLibrary, comicLibrary.cloudLibrary, novelLibrary.cloudLibrary, animeLibrary.cloudLibrary]
+    }
+
+    @MainActor
+    private func monitorCloudLibrary() async {
+        guard scenePhase == .active else { return }
+        while !Task.isCancelled {
+            cloudSync.request(cloudLibraries)
+            do { try await Task.sleep(for: .seconds(30)) }
+            catch { return }
         }
     }
 
