@@ -27,15 +27,16 @@ final class ComicLibrary {
         var disabledSources: [String]? = nil
     }
 
-    private let file = URL.applicationSupportDirectory.appending(path: "Papertrail/comics.json")
+    private let storage: LibraryFile<State>
     private var state = State()
     private var canSave = true
     private(set) var saveError = false
 
     init() {
-        guard FileManager.default.fileExists(atPath: file.path) else { return }
+        storage = LibraryFile(URL.applicationSupportDirectory.appending(path: "Papertrail/comics.json"))
+        guard storage.exists else { return }
         do {
-            state = try JSONDecoder().decode(State.self, from: Data(contentsOf: file))
+            state = try storage.load()
         } catch {
             canSave = false
             saveError = true
@@ -105,11 +106,22 @@ final class ComicLibrary {
         }
     }
 
+    var cloudLibrary: CloudLibrary {
+        CloudLibrary(name: "comics", merge: { [self] remote, account in
+            guard canSave, !saveError else { return nil }
+            let result = try storage.merge(state, with: remote, account: account, empty: State(), using: .comics)
+            if let restored = result.state { state = restored }
+            return result.upload
+        }, acknowledge: { [self] payload, account in
+            guard canSave, !saveError else { return }
+            try storage.acknowledge(state, payload: payload, account: account)
+        })
+    }
+
     private func save() {
         guard canSave else { return }
         do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(state).write(to: file, options: .atomic)
+            try storage.save(state)
             saveError = false
         } catch {
             saveError = true

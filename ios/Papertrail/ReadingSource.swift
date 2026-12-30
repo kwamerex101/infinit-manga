@@ -7,6 +7,7 @@ enum ReadingSource: String, Codable, CaseIterable, Identifiable, Sendable {
 
     var pageReferer: URL? {
         switch self {
+        case .mangaKatana: MangaKatana.website
         case .webtoon: URL(string: "https://www.webtoons.com/")
         case .mangapill: Mangapill.website
         default: nil

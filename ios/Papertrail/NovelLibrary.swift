@@ -31,16 +31,16 @@ final class NovelLibrary {
         var addedBookSources: Bool? = true
     }
 
-    private let file: URL
+    private let storage: LibraryFile<State>
     private var state = State()
     private var canSave = true
     private(set) var saveError = false
 
     init(file: URL = URL.applicationSupportDirectory.appending(path: "Papertrail/novels.json")) {
-        self.file = file
-        if FileManager.default.fileExists(atPath: file.path) {
+        storage = LibraryFile(file)
+        if storage.exists {
             do {
-                state = try JSONDecoder().decode(State.self, from: Data(contentsOf: file))
+                state = try storage.load()
                 if state.addedBookSources == nil {
                     let newSources: [NovelSource] = [.novelFull, .standardEbooks]
                     state.sources.append(contentsOf: newSources.filter { !state.sources.contains($0) })
@@ -117,11 +117,22 @@ final class NovelLibrary {
         save()
     }
 
+    var cloudLibrary: CloudLibrary {
+        CloudLibrary(name: "novels", merge: { [self] remote, account in
+            guard canSave, !saveError else { return nil }
+            let result = try storage.merge(state, with: remote, account: account, empty: State(), using: .novels)
+            if let restored = result.state { state = restored }
+            return result.upload
+        }, acknowledge: { [self] payload, account in
+            guard canSave, !saveError else { return }
+            try storage.acknowledge(state, payload: payload, account: account)
+        })
+    }
+
     private func save() {
         guard canSave else { return }
         do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(state).write(to: file, options: .atomic)
+            try storage.save(state)
             saveError = false
         } catch {
             saveError = true

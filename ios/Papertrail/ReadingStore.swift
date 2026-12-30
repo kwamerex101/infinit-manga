@@ -30,21 +30,23 @@ final class ReadingStore {
     }
 
     private var state = State()
-    private let file: URL
-    let hadLibraryFile: Bool
+    private let storage: LibraryFile<State>
+    private var canSave = true
+    private(set) var hadLibraryFile: Bool
     private(set) var saveError = false
 
     init() {
-        file = URL.applicationSupportDirectory.appending(path: "Papertrail/library.json")
-        hadLibraryFile = FileManager.default.fileExists(atPath: file.path)
+        storage = LibraryFile(URL.applicationSupportDirectory.appending(path: "Papertrail/library.json"))
+        hadLibraryFile = storage.exists
         if hadLibraryFile {
             do {
-                state = try JSONDecoder().decode(State.self, from: Data(contentsOf: file))
+                state = try storage.load()
                 if state.sourceURLs == nil {
                     let legacySources: [ReadingSource] = [.roliaScan, .mangaDex, .mangaKatana]
                     state.sourceURLs = legacySources.map(\.homepage)
                 }
             } catch {
+                canSave = false
                 saveError = true
             }
         }
@@ -169,10 +171,25 @@ final class ReadingStore {
         save()
     }
 
+    var cloudLibrary: CloudLibrary {
+        CloudLibrary(name: "library", merge: { [self] remote, account in
+            guard canSave, !saveError else { return nil }
+            let result = try storage.merge(state, with: remote, account: account, empty: State(), using: .manga)
+            if let restored = result.state {
+                state = restored
+                hadLibraryFile = true
+            }
+            return result.upload
+        }, acknowledge: { [self] payload, account in
+            guard canSave, !saveError else { return }
+            try storage.acknowledge(state, payload: payload, account: account)
+        })
+    }
+
     private func save() {
+        guard canSave else { return }
         do {
-            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-            try JSONEncoder().encode(state).write(to: file, options: .atomic)
+            try storage.save(state)
             saveError = false
         } catch {
             saveError = true

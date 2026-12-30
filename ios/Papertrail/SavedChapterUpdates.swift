@@ -64,6 +64,7 @@ final class SavedChapterUpdates {
     @ObservationIgnored private var retryAfter: [String: Date] = [:]
 
     func scheduleBackgroundRefresh(_ library: ReadingStore) async {
+        #if !targetEnvironment(macCatalyst)
         guard !scheduling, !Task.isCancelled else { return }
         let scheduler = BGTaskScheduler.shared
         guard !eligibleBookmarks(library).isEmpty else {
@@ -87,6 +88,7 @@ final class SavedChapterUpdates {
         } catch {
             logger.debug("Library refresh could not be scheduled: \(error.localizedDescription)")
         }
+        #endif
     }
 
     func refresh(_ library: ReadingStore, alerts: ChapterAlerts, force: Bool = false, background: Bool = false) async {
